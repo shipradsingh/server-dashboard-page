@@ -59,6 +59,11 @@ code{font-size:12px;background:var(--soft);border:1px solid var(--line);padding:
 .fin .nm{font-weight:700}.fin .sub{grid-column:1/-1;font-size:12.5px;color:var(--mut)}
 .fin .sub.bad{color:var(--bad)}.fin .track{margin-top:4px}
 .chip.error,.chip.problem{background:#fbe3e3;color:var(--bad)}
+.subs{margin-top:10px;border-top:1px dashed var(--line);padding-top:4px}
+.sub-run{margin:10px 0 0 18px;padding:10px 0 2px 14px;border-left:3px solid var(--line)}
+.sr-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.sr-name{font-weight:700;font-size:13.5px}.sr-n{font-size:12.5px;margin-left:6px}.sr-host{margin-left:auto}
+.sub-run .track{height:5px;max-width:520px}
 .chip.ended{background:#ecefee;color:#4a5551}.chip.problem{background:#fbf0dc;color:#8a5a00}
 .chip.done{background:#e3f2e3;color:var(--ok)}.chip.failed,.chip.stopped{background:#fbe3e3;color:var(--bad)}
 /* servers page: list + detail */
@@ -259,9 +264,10 @@ const short = (t) => t ? new Date(t * 1000).toLocaleString(undefined, {weekday: 
 const hm = (t) => new Date(t * 1000).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
 const dur = (s) => s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 * 2 ? (s / 3600).toFixed(1) + ' h' : (s / 86400).toFixed(1) + ' days';
 const GB = (b) => (b / 2 ** 30).toFixed(b < 10 * 2 ** 30 ? 1 : 0);
-const STATE = {running: 'Running', queued: 'Queued', done: 'Done', failed: 'Failed', stopped: 'Stopped'};
+const STATE = {running: 'Running', queued: 'Queued', done: 'Done', failed: 'Failed', stopped: 'Stopped', error: 'Error', ended: 'Ended'};
 const KIND = {queue: 'simulation queue', status: 'campaign script', process: 'process'};
-const COLOR = {queued: 'var(--queue)', done: 'var(--ok)', failed: 'var(--bad)', stopped: 'var(--bad)'};
+const COLOR = {queued: 'var(--queue)', done: 'var(--ok)', failed: 'var(--bad)', stopped: 'var(--bad)', error: 'var(--bad)', ended: 'var(--mut)'};
+const SIDE = {verify: 'Verification', debug: 'Debug run', check: 'Check', test: 'Test'};
 const PAGES = ['servers', 'jobs', 'schedule', 'activity'];
 let S = null, newSince = null, busy = false, segs = [], dtab = 'overview';
 let sel = (() => { try { return localStorage.getItem('sd-server'); } catch (e) { return null; } })();
@@ -341,7 +347,7 @@ function partHTML(K, J, label) {
 function render() {
   if (!S || !S.last_poll) return;
   const H = S.hosts, KS = S.jobs, hosts = Object.keys(H);
-  const parts = KS.flatMap((K) => K.parts.map((J) => ({K, J})));
+  const parts = KS.flatMap((K) => K.parts.map((J) => ({K, J})).concat((K.subs || []).flatMap((Sb) => Sb.parts.map((J) => ({K: Sb, J})))));
   $('when').textContent = busy ? 'Pulling the latest status…' : `Updated ${when(S.last_poll)}`;
 
   // alerts + badges
@@ -373,7 +379,7 @@ function render() {
   localStorage.setItem('sd-seen', JSON.stringify(seen));
   const unread = alertKeys.filter((k) => !seen.alerts.includes(k)).length + S.events.filter((e) => e.t > seen.t).length;
   $('b-activity').textContent = unread; $('b-activity').hidden = !unread;
-  const runningK = KS.filter((K) => K.state === 'running'), queuedK = KS.filter((K) => K.state === 'queued');
+  const runningK = KS.filter((K) => K.state === 'running' || (K.subs || []).some((Sb) => Sb.state === 'running')), queuedK = KS.filter((K) => K.state === 'queued');
   $('b-jobs').textContent = runningK.length + queuedK.length; $('b-jobs').hidden = !(runningK.length + queuedK.length);
 
   // ---------- Servers: list
@@ -450,8 +456,27 @@ function render() {
     const sum = K.total ? `<div class="csum"><span>${K.done} of ${K.total} ${K.sim ? 'buckets' : 'steps'} · ${K.pct.toFixed(1)}%${coreTxt}</span>
       <span class="eta">${K.state === 'done' ? 'Finished' : K.finish ? `Estimated finish: <b>${esc(short(K.finish))}</b>` : K.finish_partial ? '' : '<span class="mut">Estimated finish: no timing data yet</span>'}</span>
       <div class="track"><div class="fill" style="width:${K.pct}%;background:${COLOR[K.state] || 'var(--run)'}"></div></div></div>` : '';
+    const subs = (K.subs || []).map((Sb) => {
+      const J = Sb.parts[0] || {}, p = Sb.total ? 100 * Sb.done / Sb.total : 0;
+      const cores = J.cores_used != null ? ` · ${Math.round(J.cores_used)} ${Math.round(J.cores_used) === 1 ? 'core' : 'cores'} in use` : '';
+      return `<div class="sub-run"><div class="sr-head"><span class="sr-name">${esc(SIDE[Sb.side] || Sb.side)}</span>
+          <span class="chip ${esc(Sb.state)}">${esc(STATE[Sb.state] || Sb.state)}</span>${J.problem ? '<span class="chip error">Error</span>' : ''}
+          <span class="sr-n">${Sb.total ? `${Sb.done} of ${Sb.total} steps · ${p.toFixed(0)}%` : ''}</span>
+          <span class="mut small sr-host">${esc(Sb.hosts.join(', '))}${Sb.target ? ' · checks ' + esc(Sb.target.split('/').pop()) : ''}</span></div>
+        ${Sb.total ? `<div class="track"><div class="fill" style="width:${p}%;background:${J.problem ? 'var(--bad)' : COLOR[Sb.state] || 'var(--run)'}"></div></div>` : ''}
+        <div class="now">${J.current_text ? 'Now: ' + esc(J.current_text) : ''}${J.current_since ? ' · ' + esc(dur(S.last_poll - J.current_since)) + ' in' : ''}${cores}</div>
+        ${J.problem ? `<div class="now" style="color:var(--bad)"><b>Error:</b> ${esc(J.problem)}</div>` : ''}</div>`;
+    }).join('');
+    if (K.finished_at) {   // a finished main job, shown again while its side runs go on
+      const fin = `<div class="csum"><span>${K.total ? `${K.done} of ${K.total} ${K.sim ? 'buckets' : 'steps'} · ${(100 * K.done / K.total).toFixed(1)}%` : ''}</span>
+        <span class="eta">Finished <b>${esc(short(K.finished_at))}</b>${K.started ? ` · ran ${esc(dur(K.finished_at - K.started))}` : ''}</span>
+        <div class="track"><div class="fill" style="width:${K.total ? 100 * K.done / K.total : 100}%;background:${COLOR[K.state] || 'var(--mut)'}"></div></div></div>
+        ${K.last ? `<div class="now">Last: ${esc(K.last)}</div>` : ''}${K.problem ? `<div class="now" style="color:var(--bad)"><b>Error:</b> ${esc(K.problem)}</div>` : ''}`;
+      return `<section class="card camp"><div class="chead"><h2>${esc(K.name)} <span class="chip ${esc(K.state)}" style="margin-left:6px">${esc(STATE[K.state] || K.state)}</span></h2>
+        <span class="mut small">${esc(KIND[K.kind] || K.kind)} · ${esc(K.hosts.join(', '))} · ${esc(K.folder)}</span></div>${fin}${subs ? `<div class="subs">${subs}</div>` : ''}</section>`;
+    }
     return `<section class="card camp"><div class="chead"><h2>${esc(K.name)} <span class="chip ${esc(K.state)}" style="margin-left:6px">${esc(STATE[K.state] || K.state)}</span>${K.parts.some((J) => J.problem) ? ' <span class="chip error">Error</span>' : ''}</h2>
-      <span class="mut small">${esc(KIND[K.kind] || K.kind)} · ${esc(K.hosts.join(', '))} · ${esc(K.folder)}</span></div>${sum}${K.parts.map((J) => partHTML(K, J, J.host)).join('')}</section>`;
+      <span class="mut small">${esc(KIND[K.kind] || K.kind)} · ${esc(K.hosts.join(', '))} · ${esc(K.side && K.target ? 'checks ' + K.target : K.folder)}</span></div>${sum}${K.parts.map((J) => partHTML(K, J, J.host)).join('')}${subs ? `<div class="subs">${subs}</div>` : ''}</section>`;
   }).join('') || '<section class="card camp"><span class="mut">No jobs found on the servers.</span></section>';
 
   // ---------- Finished jobs (kept by the helper for keep_finished_hours)
