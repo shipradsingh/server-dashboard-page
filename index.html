@@ -62,7 +62,7 @@ code{font-size:12px;background:var(--soft);border:1px solid var(--line);padding:
 .subs{margin-top:10px;border-top:1px dashed var(--line);padding-top:4px}
 .sub-run{margin:10px 0 0 18px;padding:10px 0 2px 14px;border-left:3px solid var(--line)}
 .sr-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-.sr-name{font-weight:700;font-size:13.5px}.sr-n{font-size:12.5px;margin-left:6px}.sr-host{margin-left:auto}
+.sr-name{font-weight:700;font-size:13.5px}.sr-n{font-size:12.5px;margin-left:6px}.sr-eta{margin-left:auto}.sr-host{flex-basis:100%;text-align:left}
 .sub-run .track{height:5px;max-width:520px}
 .chip.ended{background:#ecefee;color:#4a5551}.chip.problem{background:#fbf0dc;color:#8a5a00}
 .chip.done{background:#e3f2e3;color:var(--ok)}.chip.failed,.chip.stopped{background:#fbe3e3;color:var(--bad)}
@@ -314,7 +314,7 @@ const eta = (J) => {
   if (J.state === 'done') return '<span class="mut">Finished</span>';
   if (J.state === 'failed' || J.state === 'stopped') return '<span class="mut">Needs attention</span>';
   if (J.finish && J.deadline) return `Estimated finish: <b>by ${esc(short(J.finish))}</b> <span class="mut">(deadline)</span>`;
-  if (J.finish) return `Estimated finish: <b>${esc(short(J.finish))}</b>`;
+  if (J.finish) return `Estimated finish: <b>${esc(short(J.finish))}</b>${J.rough ? ' <span class="mut">(rough)</span>' : ''}`;
   if (J.sim || J.total) return '<span class="mut">Estimated finish: no timing data yet</span>';
   return J.current_since ? `<span class="mut">Running for ${esc(dur(S.last_poll - J.current_since))}</span>` : '';
 };
@@ -462,6 +462,7 @@ function render() {
       return `<div class="sub-run"><div class="sr-head"><span class="sr-name">${esc(SIDE[Sb.side] || Sb.side)}</span>
           <span class="chip ${esc(Sb.state)}">${esc(STATE[Sb.state] || Sb.state)}</span>${J.problem ? '<span class="chip error">Error</span>' : ''}
           <span class="sr-n">${Sb.total ? `${Sb.done} of ${Sb.total} steps · ${p.toFixed(0)}%` : ''}</span>
+          <span class="small sr-eta">${Sb.finish ? `Estimated finish: <b>${esc(short(Sb.finish))}</b>${Sb.rough ? ' <span class="mut">(rough)</span>' : ''}` : '<span class="mut">Estimated finish: not enough progress yet</span>'}</span>
           <span class="mut small sr-host">${esc(Sb.hosts.join(', '))}${Sb.target ? ' · checks ' + esc(Sb.target.split('/').pop()) : ''}</span></div>
         ${Sb.total ? `<div class="track"><div class="fill" style="width:${p}%;background:${J.problem ? 'var(--bad)' : COLOR[Sb.state] || 'var(--run)'}"></div></div>` : ''}
         <div class="now">${J.current_text ? 'Now: ' + esc(J.current_text) : ''}${J.current_since ? ' · ' + esc(dur(S.last_poll - J.current_since)) + ' in' : ''}${cores}</div>
