@@ -57,7 +57,8 @@ code{font-size:12px;background:var(--soft);border:1px solid var(--line);padding:
 .fin{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:4px 18px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
 .fin:first-child{border-top:0;padding-top:0}.fin:last-child{padding-bottom:0}
 .fin .nm{font-weight:700}.fin .sub{grid-column:1/-1;font-size:12.5px;color:var(--mut)}
-.fin .sub.bad{color:var(--bad)}.fin .track{margin-top:4px}
+.fin .sub.bad{color:var(--bad)}
+.fin .fin-sub{margin-left:18px;padding-left:12px;border-left:3px solid var(--line);color:var(--ink)}.fin .track{margin-top:4px}
 .chip.error,.chip.problem{background:#fbe3e3;color:var(--bad)}
 .subs{margin-top:10px;border-top:1px dashed var(--line);padding-top:4px}
 .sub-run{margin:10px 0 0 18px;padding:10px 0 2px 14px;border-left:3px solid var(--line)}
@@ -491,7 +492,9 @@ function render() {
     return `<div class="fin"><div><div class="nm">${esc(f.name)} <span class="chip ${esc(f.outcome)}" style="margin-left:6px">${esc(FIN[f.outcome] || f.outcome)}</span></div>
       <div class="small mut">${esc(f.hosts.join(', '))} · ${esc(f.folder)}</div></div>${prog}
       <div class="small" style="text-align:right">Finished <b>${esc(short(f.ended))}</b><div class="mut">${f.started ? 'started ' + esc(short(f.started)) : ''}${ran}</div></div>
-      ${f.last ? `<div class="sub">Last: ${esc(f.last)}</div>` : ''}${f.problem ? `<div class="sub bad">Error: ${esc(f.problem)}</div>` : ''}</div>`;
+      ${f.last ? `<div class="sub">Last: ${esc(f.last)}</div>` : ''}${f.problem ? `<div class="sub bad">Error: ${esc(f.problem)}</div>` : ''}
+      ${(f.subs || []).map((x) => `<div class="sub fin-sub"><b>${esc(SIDE[x.side] || x.side)}</b> <span class="chip ${esc(x.outcome)}">${esc(FIN[x.outcome] || x.outcome)}</span>
+        ${x.total ? `${x.done} of ${x.total} steps · ` : ''}finished ${esc(short(x.ended))}${x.last ? ' · ' + esc(x.last) : ''}${x.problem ? ` <span style="color:var(--bad)">· Error: ${esc(x.problem)}</span>` : ''}</div>`).join('')}</div>`;
   }).join('') || `<span class="mut">Nothing finished in the last ${kh} hours.</span>`;
 
   // ---------- Schedule page
