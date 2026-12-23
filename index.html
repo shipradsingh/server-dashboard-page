@@ -269,12 +269,12 @@ const eta = (J) => {
 
 function partHTML(K, J, label) {
   const pct = J.total ? 100 * J.done / J.total : null;
-  const prog = J.total ? `<div class="jprog"><span class="n">${J.done} of ${J.total}${J.sim ? ' buckets' : ''}</span><div class="track"><div class="fill" style="width:${pct}%;background:${COLOR[J.state] || 'var(--run)'}"></div></div></div>` : '<div></div>';
+  const prog = J.total ? `<div class="jprog"><span class="n">${J.done} of ${J.total}${J.sim ? ' buckets' : ' steps'}</span><div class="track"><div class="fill" style="width:${pct}%;background:${COLOR[J.state] || 'var(--run)'}"></div></div></div>` : '<div></div>';
   const cores = J.state === 'running'
     ? `${J.ranks ? J.ranks + ' ranks' : ''}${J.ranks && J.cores_used != null ? ' · ' : ''}${J.cores_used != null ? Math.round(J.cores_used) + (Math.round(J.cores_used) === 1 ? ' core' : ' cores') + ' in use' : ''}`
     : (J.state === 'queued' || J.state === 'stopped') && J.ranks ? `will use ${J.ranks} cores (${J.ranks} ranks)` : '';
   let now = '';
-  if (J.state === 'running' && J.current_text) now = `<div class="now">${J.sim ? 'Now' : 'Latest'}: ${esc(J.current_text)}${J.current_since ? ' · ' + esc(dur(S.last_poll - J.current_since)) + ' in' : ''}</div>`;
+  if (J.state === 'running' && J.current_text) now = `<div class="now">${J.sim || J.total ? 'Now' : 'Latest'}: ${esc(J.current_text)}${J.current_since ? ' · ' + esc(dur(S.last_poll - J.current_since)) + ' in' : ''}</div>`;
   if (J.state === 'queued') now = `<div class="now">${J.after ? 'Queued after ' + esc(J.after) : 'Queued'}${J.auto_start ? ' · starts automatically' : ''}</div>`;
   let start = '';
   if (K.kind === 'queue' && ((J.state === 'queued' && !J.auto_start) || J.state === 'stopped') && J.start_cmd)
@@ -302,6 +302,7 @@ function render() {
   for (const [h, x] of Object.entries(H)) if (!x.reachable && KS.some((K) => K.hosts.includes(h))) al.push(['bad', `<b>${esc(h)} could not be reached.</b> ${esc(x.error)}`]);
   for (const {K, J} of parts) {
     if (J.failures && J.failures.length) al.push(['bad', `<b>${esc(J.host)}: ${J.failures.length} failed bucket${J.failures.length > 1 ? 's' : ''}</b> in ${esc(K.name)}.`]);
+    if (J.problem && J.state === 'running') al.push(['warn', `<b>${esc(K.name)} on ${esc(J.host)}</b>: ${esc(J.problem)}`]);
     if (J.state === 'failed' || J.state === 'stopped') al.push(['bad', `<b>${esc(K.name)} ${J.state} on ${esc(J.host)}</b> at ${J.done}/${J.total}.`]);
   }
   for (const h of hosts) {
