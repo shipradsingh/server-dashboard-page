@@ -58,6 +58,7 @@ code{font-size:12px;background:var(--soft);border:1px solid var(--line);padding:
 .fin:first-child{border-top:0;padding-top:0}.fin:last-child{padding-bottom:0}
 .fin .nm{font-weight:700}.fin .sub{grid-column:1/-1;font-size:12.5px;color:var(--mut)}
 .fin .sub.bad{color:var(--bad)}.fin .track{margin-top:4px}
+.chip.error,.chip.problem{background:#fbe3e3;color:var(--bad)}
 .chip.ended{background:#ecefee;color:#4a5551}.chip.problem{background:#fbf0dc;color:#8a5a00}
 .chip.done{background:#e3f2e3;color:var(--ok)}.chip.failed,.chip.stopped{background:#fbe3e3;color:var(--bad)}
 /* servers page: list + detail */
@@ -295,6 +296,7 @@ function partHTML(K, J, label) {
       `<div class="rg${r.running ? ' cur' : ''}"><span class="d">d = ${r.d}</span><span class="r">${r.buckets.includes('–') ? 'buckets' : 'bucket'} ${esc(r.buckets)} · ${/[–,]/.test(r.rounds) ? 'rounds' : 'round'} ${esc(r.rounds)}${r.sec_each ? ' · ' + (r.sec_each / 60).toFixed(1) + ' min each' : ''}</span><span class="c">${r.done}/${r.total}</span>
        <div class="track"><div class="fill" style="width:${100 * r.done / r.total}%;background:${COLOR[J.state] || 'var(--run)'}"></div></div></div>`).join('')}</div></details>`;
   }
+  if (J.problem) now += `<div class="now" style="color:var(--bad)"><b>Error:</b> ${esc(J.problem)}</div>`;
   const coreLine = cores ? `<div class="now"><b class="cores">${esc(cores)}</b></div>` : '';
   return `<div class="job"><div class="jrow"><span class="jname">${esc(label)}</span><span class="chip ${esc(J.state)}">${esc(STATE[J.state] || J.state)}</span>${prog}<span class="eta">${eta(J)}</span></div>${coreLine}${now}${start}${ranges}</div>`;
 }
@@ -410,12 +412,12 @@ function render() {
     const sum = K.total ? `<div class="csum"><span>${K.done} of ${K.total} ${K.sim ? 'buckets' : 'steps'} · ${K.pct.toFixed(1)}%${coreTxt}</span>
       <span class="eta">${K.state === 'done' ? 'Finished' : K.finish ? `Estimated finish: <b>${esc(short(K.finish))}</b>` : K.finish_partial ? '' : '<span class="mut">Estimated finish: no timing data yet</span>'}</span>
       <div class="track"><div class="fill" style="width:${K.pct}%;background:${COLOR[K.state] || 'var(--run)'}"></div></div></div>` : '';
-    return `<section class="card camp"><div class="chead"><h2>${esc(K.name)} <span class="chip ${esc(K.state)}" style="margin-left:6px">${esc(STATE[K.state] || K.state)}</span></h2>
+    return `<section class="card camp"><div class="chead"><h2>${esc(K.name)} <span class="chip ${esc(K.state)}" style="margin-left:6px">${esc(STATE[K.state] || K.state)}</span>${K.parts.some((J) => J.problem) ? ' <span class="chip error">Error</span>' : ''}</h2>
       <span class="mut small">${esc(KIND[K.kind] || K.kind)} · ${esc(K.hosts.join(', '))} · ${esc(K.folder)}</span></div>${sum}${K.parts.map((J) => partHTML(K, J, J.host)).join('')}</section>`;
   }).join('') || '<section class="card camp"><span class="mut">No jobs found on the servers.</span></section>';
 
   // ---------- Finished jobs (kept by the helper for keep_finished_hours)
-  const FIN = {done: 'Done', ended: 'Ended', problem: 'Ended with a problem'};
+  const FIN = {done: 'Done', ended: 'Ended', error: 'Error', problem: 'Error'};
   const fins = S.finished || [], kh = S.keep_finished_hours || 24;
   $('fin-h').textContent = `Finished in the last ${kh} hours (${fins.length})`;
   $('fin-sub').textContent = 'Jobs that completed or stopped running, newest first';
@@ -425,7 +427,7 @@ function render() {
     return `<div class="fin"><div><div class="nm">${esc(f.name)} <span class="chip ${esc(f.outcome)}" style="margin-left:6px">${esc(FIN[f.outcome] || f.outcome)}</span></div>
       <div class="small mut">${esc(f.hosts.join(', '))} · ${esc(f.folder)}</div></div>${prog}
       <div class="small" style="text-align:right">Finished <b>${esc(short(f.ended))}</b><div class="mut">${f.started ? 'started ' + esc(short(f.started)) : ''}${ran}</div></div>
-      ${f.last ? `<div class="sub">Last: ${esc(f.last)}</div>` : ''}${f.problem ? `<div class="sub bad">Problem: ${esc(f.problem)}</div>` : ''}</div>`;
+      ${f.last ? `<div class="sub">Last: ${esc(f.last)}</div>` : ''}${f.problem ? `<div class="sub bad">Error: ${esc(f.problem)}</div>` : ''}</div>`;
   }).join('') || `<span class="mut">Nothing finished in the last ${kh} hours.</span>`;
 
   // ---------- Schedule page
