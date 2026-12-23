@@ -26,6 +26,7 @@ nav.side{background:var(--side);color:var(--side-ink);display:flex;flex-directio
 .tab[aria-current=page]{background:var(--lime);color:var(--lime-ink)}
 .tab .badge{margin-left:auto;font-size:11.5px;font-weight:700;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 6px;background:#26302c;color:var(--side-ink)}
 .tab .badge.bad{background:var(--bad);color:#fff}
+.tab .badge:empty{display:none}
 .tab[aria-current=page] .badge{background:var(--lime-ink);color:var(--lime)}
 .side hr{border:0;border-top:1px solid #222b27;margin:12px 26px}
 .side .foot{margin-top:auto;padding:14px 26px 0;border-top:1px solid #222b27;font-size:12.5px;color:var(--side-mut)}
@@ -357,7 +358,7 @@ function render() {
         ${runs.length ? `<div class="tiles">${runs.map(({K, J}) => {
           const l = J.leaf || {}, cpu = l.cpu_cores || 0, rss = l.rss || 0;
           return `<div class="tile"><div class="tn"><span title="${esc(K.name)}">${esc(K.name)}</span><span class="mut">${J.ranks ? J.ranks + ' ranks' : ''}</span></div>
-            <div class="bars"><div>CPU: ${cpu.toFixed(0)} cores (${Math.round(100 * cpu / x.nproc)}%)<div class="track"><div class="fill" style="width:${Math.min(100, 100 * cpu / x.nproc)}%"></div></div></div>
+            <div class="bars"><div>CPU: ${cpu.toFixed(0)} ${cpu.toFixed(0) === '1' ? 'core' : 'cores'} (${Math.round(100 * cpu / x.nproc)}%)<div class="track"><div class="fill" style="width:${Math.min(100, 100 * cpu / x.nproc)}%"></div></div></div>
             <div>RAM: ${GB(rss)} GB (${Math.round(100 * rss / x.mem_total)}%)<div class="track"><div class="fill" style="width:${Math.min(100, 100 * rss / x.mem_total)}%"></div></div></div></div></div>`; }).join('')}</div>` : '<p class="empty">None of your jobs running here.</p>'}</div>`;
     const ser = (S.series[sel] || []);
     const cpuPts = ser.map((p) => [p[0], 100 * Math.min(p[1], x.nproc) / x.nproc]), ramPts = ser.map((p) => [p[0], 100 * p[2] / x.mem_total]);
