@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;
+  --side:#0d1311;--side-ink:#e9eee9;--side-mut:#8b948e;--lime:#c8f26a;--lime-ink:#10170f;
+  --sel:#1d3a33;--sel-ink:#f1f5f2;--bg:#eef0ec;--panel:#fff;--soft:#f6f7f4;--ink:#151a17;--mut:#7a817c;
+  --line:#e6e8e3;--track:#eceee9;--chart:#2c3832;--chart-fill:#eef1ec;--gauge:#18443a;
+  --run:#18443a;--queue:#4f8f9c;--ok:#3f9a4f;--warn:#c98a1c;--bad:#d64545}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+/* sidebar */
+nav.side{background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:22px 0}
+.brand{font-weight:800;font-size:18px;padding:0 26px 26px;letter-spacing:-.01em}
+.brand span{color:var(--side-mut);font-weight:600}
+.tab{display:flex;align-items:center;gap:12px;padding:11px 26px;color:var(--side-ink);text-decoration:none;font-weight:600;font-size:14.5px}
+.tab svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;flex:none}
+.tab:hover{background:#18201d}
+.tab[aria-current=page]{background:var(--lime);color:var(--lime-ink)}
+.tab .badge{margin-left:auto;font-size:11.5px;font-weight:700;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 6px;background:#26302c;color:var(--side-ink)}
+.tab .badge.bad{background:var(--bad);color:#fff}
+.tab[aria-current=page] .badge{background:var(--lime-ink);color:var(--lime)}
+.side hr{border:0;border-top:1px solid #222b27;margin:12px 26px}
+.side .foot{margin-top:auto;padding:14px 26px 0;border-top:1px solid #222b27;font-size:12.5px;color:var(--side-mut)}
+.side .foot .who{color:#e8efe9;font-weight:600;margin-bottom:6px;word-break:break-word}
+.setup{max-width:760px;margin:40px auto;padding:0 20px}
+.setup h1{margin:0 0 6px}.setup ol{padding-left:20px;line-height:1.6}
+.setup .btn{background:var(--lime);color:var(--lime-ink);border:0;font-weight:700;padding:10px 18px;border-radius:10px;cursor:pointer}
+.setup pre{background:#0d1311;color:#e8efe9;padding:12px 14px;border-radius:10px;overflow:auto;font-size:13px}
+.side .foot button{margin-top:10px;width:100%;background:var(--lime);color:var(--lime-ink);border:0;font-weight:700;letter-spacing:.02em}
+/* common */
+h1{font-size:22px;line-height:1.2;margin:0;font-weight:700}
+h2{font-size:15px;margin:0;font-weight:700}
+.mut{color:var(--mut)}.small{font-size:12.5px}
+button{font:inherit;font-size:12.5px;font-weight:600;min-height:36px;padding:6px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible,.srvitem:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+button:disabled{opacity:.6;cursor:progress}
+code{font-size:12px;background:var(--soft);border:1px solid var(--line);padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
+.track{height:5px;border-radius:3px;background:var(--track);overflow:hidden}
+.fill{height:100%;border-radius:3px;min-width:2px;background:var(--ink)}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;justify-self:start;white-space:nowrap}
+.chip.running{background:#dcefe6;color:var(--run)}.chip.queued{background:#e1eff2;color:#2f6f7b}
+.chip.done{background:#e3f2e3;color:var(--ok)}.chip.failed,.chip.stopped{background:#fbe3e3;color:var(--bad)}
+/* servers page: list + detail */
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+.list{background:var(--soft);border-right:1px solid var(--line);padding:26px 0;display:flex;flex-direction:column}
+.list h1{padding:0 26px 10px;font-size:20px}
+.list h1 span{color:var(--mut);font-weight:600;margin-left:6px}
+.list .sec{margin-top:18px}
+.srvitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:14px 26px;cursor:pointer;border:0;background:none;width:100%;text-align:left;font:inherit;color:inherit;border-radius:0;min-height:0}
+.srvitem+.srvitem{border-top:1px solid var(--line)}
+.srvitem b{font-weight:700;font-size:14.5px}
+.srvitem .sub{font-size:12.5px;color:var(--mut);grid-column:1}
+.srvitem .cap{grid-row:1/3;grid-column:2;align-self:center;font-size:11.5px;border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:2px 7px;color:var(--mut);white-space:nowrap;text-align:right;line-height:1.35}
+.srvitem[aria-selected=true]{background:var(--sel);color:var(--sel-ink)}
+.srvitem[aria-selected=true] .sub{color:#a9b8b1}
+.srvitem[aria-selected=true] .cap{background:#2a4a42;border-color:#2a4a42;color:#d7e3dd}
+.srvitem.off{opacity:.7}
+.detail{background:var(--panel);display:flex;flex-direction:column}
+.dtabs{display:flex;align-items:stretch;border-bottom:1px solid var(--line);min-height:50px}
+.dtabs button{border:0;border-radius:0;background:none;padding:0 22px;font-size:14px;font-weight:600;min-height:50px}
+.dtabs button[aria-selected=true]{background:var(--sel);color:var(--sel-ink)}
+.dtabs button span{color:var(--mut);margin-left:4px}
+.dtabs .host{margin-left:auto;display:flex;align-items:center;padding:0 20px;font-weight:700}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.cell{padding:22px 24px;border-bottom:1px solid var(--line)}
+.cell+.cell{border-left:1px solid var(--line)}
+.stack{display:grid}.stack .cell{border-left:0}
+.info{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 28px;margin-top:16px;font-size:14px}
+.info dt{color:var(--ink)}.info dd{margin:0}
+.chartbox{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:8px;margin-top:10px}
+.chartbox svg{display:block;width:100%;height:96px}
+.chartbox .ax{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;font-variant-numeric:tabular-nums;padding:6px 0}
+.chartbox .ax b{font-weight:700;color:var(--ink)}.chartbox .ax span{color:var(--mut)}
+.ch-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 24px rgb(0 0 0/.14);border-radius:8px;padding:6px 10px;font-size:12.5px;white-space:nowrap}
+.rings{display:grid;grid-template-columns:1fr 1fr}
+.ringcell{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.ring{position:relative;width:150px;height:150px}
+.ring svg{width:150px;height:150px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:11}
+.ring .bgc{stroke:var(--track)}
+.ring .v{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .v b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.ring .v span{font-size:12px;color:var(--mut)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:18px 28px;margin-top:14px}
+.tile .tn{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.tile .tn span:last-child{white-space:nowrap}
+.tile .bars{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;font-size:12px;color:var(--mut)}
+.tile .bars .track{margin-top:4px}
+.empty{color:var(--mut);font-size:13.5px;margin-top:12px}
+/* other pages */
+.page{padding:28px 30px 48px;max-width:1240px}
+.ph{margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px}
+.grid{display:grid;gap:12px;margin-bottom:14px}
+.k4{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.kl{font-size:12.5px;color:var(--mut)}.kv{font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}
+.alert{border-radius:10px;padding:12px 16px;margin-bottom:10px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--bad)}
+.alert.warn{border-left-color:var(--warn)}.alert.good{border-left-color:var(--ok)}
+.camp{margin-bottom:14px}
+.chead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:center}
+.csum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin:12px 0 6px;align-items:center}
+.csum .track{grid-column:1/-1;height:6px}
+.eta{font-variant-numeric:tabular-nums}.eta b{font-weight:700}
+.job{border-top:1px solid var(--line);padding:12px 0 10px}
+.jrow{display:grid;grid-template-columns:90px 84px minmax(0,1.4fr) minmax(0,1.2fr);gap:6px 14px;align-items:center}
+.jname{font-weight:700}
+.jprog{display:grid;gap:4px}.jprog .n{font-variant-numeric:tabular-nums;font-size:12.5px}
+.now{font-size:12.5px;color:var(--mut);margin-top:4px;overflow-wrap:anywhere}
+.now .cores{color:var(--ink);font-weight:600}
+.start{font-size:12.5px;margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+details{margin-top:6px}summary{cursor:pointer;font-size:12.5px;color:var(--mut)}
+.ranges{display:grid;gap:3px;margin-top:6px}
+.rg{display:grid;grid-template-columns:4em minmax(0,1fr) auto;gap:2px 12px;align-items:center;font-size:13px;padding:6px 8px;border-radius:6px}
+.rg.cur{background:#e9f3d8}
+.rg .d{font-weight:700;font-variant-numeric:tabular-nums}.rg .r{color:var(--mut)}.rg .c{font-variant-numeric:tabular-nums;text-align:right}
+.rg .track{grid-column:1/-1;height:4px}
+.sched{position:relative}
+.srow{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;height:44px}
+.sbar{position:relative;height:24px}
+.sseg{position:absolute;top:0;height:100%;border-radius:4px}
+.axis{position:relative;height:22px;margin-left:70px;font-size:12px;color:var(--mut)}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin-top:8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.ev{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13.5px}
+.ev .t{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+@media(max-width:1100px){.dgrid,.rings{grid-template-columns:1fr}.cell+.cell{border-left:0}}
+@media(max-width:860px){.app,.split{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px 0}.brand{width:100%;padding:4px 20px 10px}.tab{padding:10px 18px}.side hr,.side .foot{display:none}.list{padding:14px 0}.page{padding:18px 14px}}
+@media(max-width:700px){.jrow{grid-template-columns:minmax(0,1fr) auto}.jrow .jprog,.jrow .eta{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="side" aria-label="Pages">
+  <div class="brand">server<span>.dashboard</span></div>
+  <a class="tab" href="#servers" data-page="servers"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>Servers<span class="badge" id="b-servers"></span></a>
+  <a class="tab" href="#jobs" data-page="jobs"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Jobs<span class="badge" id="b-jobs"></span></a>
+  <a class="tab" href="#schedule" data-page="schedule"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Schedule</a>
+  <a class="tab" href="#activity" data-page="activity"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Notifications<span class="badge bad" id="b-activity" hidden></span></a>
+  <div class="foot"><div class="who" id="who" hidden></div><div id="when">Checking the servers…</div><button type="button" id="refresh">REFRESH</button></div>
+</nav>
+<main>
+  <section id="setup" class="setup" hidden>
+    <h1>Start your dashboard helper</h1>
+    <p class="mut">This page shows <b>your</b> servers and jobs. It reads them from a small helper that runs on your own
+      computer and signs in to the servers over SSH as you, with your own keys. No password is stored or sent
+      anywhere, so each person sees only what their own account can reach.</p>
+    <p id="setup-why" class="mut small"></p>
+    <ol>
+      <li>Make sure <code>ssh &lt;server&gt;</code> works without a password prompt (an SSH key; for servers on a campus or
+        company network, connect its VPN first).</li>
+      <li>Get the helper (you need access to the repository):
+        <pre>gh repo clone shipradsingh/server-dashboard ~/server-dashboard</pre></li>
+      <li>Start it, listing your servers as you name them in ssh (globs over <code>~/.ssh/config</code> work; the list is saved):
+        <pre>python3 ~/server-dashboard/dashboard.py --hosts 'server1,server2,gpu*'</pre>
+        On a Mac, <code>python3 ~/server-dashboard/dashboard.py --install</code> keeps it running and starts it at login.</li>
+      <li>Reload this page. If your browser asks whether this site may reach devices on your local network, allow it:
+        that is how the page talks to the helper on your computer. In Safari, open
+        <a href="http://127.0.0.1:8765/">http://127.0.0.1:8765/</a> instead.</li>
+    </ol>
+    <button type="button" class="btn" id="retry">Try again</button>
+  </section>
+  <section data-view="servers" class="split">
+    <div class="list" id="srvlist" role="listbox" aria-label="Servers"></div>
+    <div class="detail">
+      <div class="dtabs" role="tablist">
+        <button type="button" role="tab" data-dt="overview" aria-selected="true">Overview</button>
+        <button type="button" role="tab" data-dt="jobs" aria-selected="false">Jobs<span id="dt-n"></span></button>
+        <div class="host" id="dt-host"></div>
+      </div>
+      <div id="dview"></div>
+    </div>
+  </section>
+  <section data-view="jobs" class="page" hidden>
+    <div class="ph"><h1>Jobs</h1><div class="mut small">Everything running or queued on the servers, found automatically</div></div>
+    <div class="grid k4" id="kpis"></div>
+    <div id="joblist"></div>
+  </section>
+  <section data-view="schedule" class="page" hidden>
+    <div class="ph"><h1>Schedule</h1><div class="mut small">Running and queued jobs on each server, in your local time. Point at a bar for details.</div></div>
+    <div class="card"><div class="sched" id="sched"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--run)"></i>Running</span><span><i class="sw" style="background:var(--queue)"></i>Queued</span></div></div>
+  </section>
+  <section data-view="activity" class="page" hidden>
+    <div class="ph"><h1>Notifications</h1><div class="mut small">Alerts now, and the same events the desktop notifications send</div></div>
+    <div id="alerts"></div>
+    <div class="card"><h2>Events</h2><div class="ev" id="events" style="margin-top:12px"></div></div>
+  </section>
+</main>
+</div>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const when = (t) => t ? new Date(t * 1000).toLocaleString(undefined, {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '—';
+const short = (t) => t ? new Date(t * 1000).toLocaleString(undefined, {weekday: 'short', hour: 'numeric', minute: '2-digit'}) : '—';
+const hm = (t) => new Date(t * 1000).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+const dur = (s) => s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 * 2 ? (s / 3600).toFixed(1) + ' h' : (s / 86400).toFixed(1) + ' days';
+const GB = (b) => (b / 2 ** 30).toFixed(b < 10 * 2 ** 30 ? 1 : 0);
+const STATE = {running: 'Running', queued: 'Queued', done: 'Done', failed: 'Failed', stopped: 'Stopped'};
+const KIND = {queue: 'simulation queue', status: 'campaign script', process: 'process'};
+const COLOR = {queued: 'var(--queue)', done: 'var(--ok)', failed: 'var(--bad)', stopped: 'var(--bad)'};
+const PAGES = ['servers', 'jobs', 'schedule', 'activity'];
+let S = null, busy = false, segs = [], dtab = 'overview';
+let sel = (() => { try { return localStorage.getItem('sd-server'); } catch (e) { return null; } })();
+const openRanges = new Set();
+const freeCores = (x) => Math.max(0, x.nproc - x.load);
+
+function show() {
+  if (!$('setup').hidden) return;
+  const p = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'servers';
+  document.querySelectorAll('[data-view]').forEach((s) => { s.hidden = s.dataset.view !== p; });
+  scrollTo(0, 0);
+  document.querySelectorAll('.tab').forEach((a) => { if (a.dataset.page === p) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  render();
+}
+
+// ---------- small drawings
+function ringSVG(pct, big, small, label) {
+  const r = 62, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pct));
+  return `<div class="ring" role="img" aria-label="${esc(label)}"><svg viewBox="0 0 150 150"><circle class="bgc" cx="75" cy="75" r="${r}"/><circle cx="75" cy="75" r="${r}" stroke="var(--gauge)" stroke-linecap="round" stroke-dasharray="${c * v / 100} ${c}"/></svg><div class="v"><b>${esc(big)}</b><span>${esc(small)}</span></div></div>`;
+}
+// line chart of a series [[t, value%]], drawn at the box width
+function lineChart(el, pts, fmt) {
+  const svg = el.querySelector('svg'), W = svg.clientWidth || 400, Hh = 96;
+  if (pts.length < 2) { svg.innerHTML = `<text x="0" y="52" fill="var(--mut)" font-size="12">Collecting history… (one point per check)</text>`; return; }
+  const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+  const lo = Math.max(0, Math.min(...pts.map((p) => p[1])) - 5), hi = Math.min(100, Math.max(...pts.map((p) => p[1])) + 5);
+  const X = (t) => (t - t0) / Math.max(1, t1 - t0) * (W - 2) + 1, Y = (v) => Hh - 4 - (v - lo) / Math.max(1, hi - lo) * (Hh - 12);
+  let d = `M${X(pts[0][0])},${Y(pts[0][1])}`;
+  for (let i = 1; i < pts.length; i++) d += `H${X(pts[i][0])}V${Y(pts[i][1])}`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+  svg.innerHTML = `<path d="${d}V${Hh}H${X(t0)}Z" fill="var(--chart-fill)"/><path d="${d}" fill="none" stroke="var(--chart)" stroke-width="1.3"/><line class="cx" y1="0" y2="${Hh}" stroke="var(--mut)" stroke-dasharray="2 3" visibility="hidden"/>`;
+  const tip = el.querySelector('.tip'), cx = svg.querySelector('.cx');
+  svg.onmousemove = (ev) => {
+    const r = svg.getBoundingClientRect(), x = ev.clientX - r.left, t = t0 + (x - 1) / (W - 2) * (t1 - t0);
+    const p = pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a);
+    cx.setAttribute('x1', X(p[0])); cx.setAttribute('x2', X(p[0])); cx.setAttribute('visibility', 'visible');
+    tip.textContent = `${hm(p[0])} · ${fmt(p)}`; tip.hidden = false;
+    tip.style.left = Math.min(X(p[0]) + 10, W - tip.offsetWidth) + 'px'; tip.style.top = '-6px';
+  };
+  svg.onmouseleave = () => { tip.hidden = true; cx.setAttribute('visibility', 'hidden'); };
+}
+
+const eta = (J) => {
+  if (J.state === 'done') return '<span class="mut">Finished</span>';
+  if (J.state === 'failed' || J.state === 'stopped') return '<span class="mut">Needs attention</span>';
+  if (J.finish && J.deadline) return `Estimated finish: <b>by ${esc(short(J.finish))}</b> <span class="mut">(deadline)</span>`;
+  if (J.finish) return `Estimated finish: <b>${esc(short(J.finish))}</b>`;
+  if (J.sim || J.total) return '<span class="mut">Estimated finish: no timing data yet</span>';
+  return J.current_since ? `<span class="mut">Running for ${esc(dur(S.last_poll - J.current_since))}</span>` : '';
+};
+
+function partHTML(K, J, label) {
+  const pct = J.total ? 100 * J.done / J.total : null;
+  const prog = J.total ? `<div class="jprog"><span class="n">${J.done} of ${J.total}${J.sim ? ' buckets' : ''}</span><div class="track"><div class="fill" style="width:${pct}%;background:${COLOR[J.state] || 'var(--run)'}"></div></div></div>` : '<div></div>';
+  const cores = J.state === 'running'
+    ? `${J.ranks ? J.ranks + ' ranks' : ''}${J.ranks && J.cores_used != null ? ' · ' : ''}${J.cores_used != null ? Math.round(J.cores_used) + (Math.round(J.cores_used) === 1 ? ' core' : ' cores') + ' in use' : ''}`
+    : (J.state === 'queued' || J.state === 'stopped') && J.ranks ? `will use ${J.ranks} cores (${J.ranks} ranks)` : '';
+  let now = '';
+  if (J.state === 'running' && J.current_text) now = `<div class="now">${J.sim ? 'Now' : 'Latest'}: ${esc(J.current_text)}${J.current_since ? ' · ' + esc(dur(S.last_poll - J.current_since)) + ' in' : ''}</div>`;
+  if (J.state === 'queued') now = `<div class="now">${J.after ? 'Queued after ' + esc(J.after) : 'Queued'}${J.auto_start ? ' · starts automatically' : ''}</div>`;
+  let start = '';
+  if (K.kind === 'queue' && ((J.state === 'queued' && !J.auto_start) || J.state === 'stopped') && J.start_cmd)
+    start = `<div class="start"><span class="mut">Won't start on its own. Start with</span><code>${esc(J.start_cmd)}</code><button type="button" data-copy="${esc(J.start_cmd)}">Copy</button></div>`;
+  let ranges = '';
+  if (J.sim && J.ranges.length) {
+    const id = `${K.key}|${J.host}`;
+    const open = openRanges.has(id) || (!openRanges.has('!' + id) && J.state === 'running');
+    ranges = `<details data-id="${esc(id)}" ${open ? 'open' : ''}><summary>Bucket ranges</summary><div class="ranges">${J.ranges.map((r) =>
+      `<div class="rg${r.running ? ' cur' : ''}"><span class="d">d = ${r.d}</span><span class="r">${r.buckets.includes('–') ? 'buckets' : 'bucket'} ${esc(r.buckets)} · ${/[–,]/.test(r.rounds) ? 'rounds' : 'round'} ${esc(r.rounds)}${r.sec_each ? ' · ' + (r.sec_each / 60).toFixed(1) + ' min each' : ''}</span><span class="c">${r.done}/${r.total}</span>
+       <div class="track"><div class="fill" style="width:${100 * r.done / r.total}%;background:${COLOR[J.state] || 'var(--run)'}"></div></div></div>`).join('')}</div></details>`;
+  }
+  const coreLine = cores ? `<div class="now"><b class="cores">${esc(cores)}</b></div>` : '';
+  return `<div class="job"><div class="jrow"><span class="jname">${esc(label)}</span><span class="chip ${esc(J.state)}">${esc(STATE[J.state] || J.state)}</span>${prog}<span class="eta">${eta(J)}</span></div>${coreLine}${now}${start}${ranges}</div>`;
+}
+
+function render() {
+  if (!S || !S.last_poll) return;
+  const H = S.hosts, KS = S.jobs, hosts = Object.keys(H);
+  const parts = KS.flatMap((K) => K.parts.map((J) => ({K, J})));
+  $('when').textContent = busy ? 'Pulling the latest status…' : `Updated ${when(S.last_poll)}`;
+
+  // alerts + badges
+  const al = [];
+  for (const [h, x] of Object.entries(H)) if (!x.reachable && KS.some((K) => K.hosts.includes(h))) al.push(['bad', `<b>${esc(h)} could not be reached.</b> ${esc(x.error)}`]);
+  for (const {K, J} of parts) {
+    if (J.failures && J.failures.length) al.push(['bad', `<b>${esc(J.host)}: ${J.failures.length} failed bucket${J.failures.length > 1 ? 's' : ''}</b> in ${esc(K.name)}.`]);
+    if (J.state === 'failed' || J.state === 'stopped') al.push(['bad', `<b>${esc(K.name)} ${J.state} on ${esc(J.host)}</b> at ${J.done}/${J.total}.`]);
+  }
+  for (const h of hosts) {
+    const mine = parts.filter(({J}) => J.host === h);
+    const q = mine.find(({J}) => J.state === 'queued' && !J.auto_start);
+    if (q && !mine.some(({J}) => J.state === 'running')) al.push(['warn', `<b>${esc(h)} is idle</b> with ${esc(q.K.name)} queued.` + (q.J.start_cmd ? ` Start it: <code>${esc(q.J.start_cmd)}</code>` : '')]);
+  }
+  const nBad = al.length;
+  if (!al.length) al.push(['good', parts.some(({J}) => J.state === 'running') ? 'Everything running normally. No failed buckets and no idle servers with queued work.' : 'Nothing is running on the servers right now.']);
+  $('alerts').innerHTML = al.map(([c, m]) => `<div class="alert ${c}">${m}</div>`).join('');
+  $('b-activity').textContent = nBad; $('b-activity').hidden = !nBad;
+  const runningK = KS.filter((K) => K.state === 'running'), queuedK = KS.filter((K) => K.state === 'queued');
+  $('b-jobs').textContent = runningK.length + queuedK.length; $('b-jobs').hidden = !(runningK.length + queuedK.length);
+
+  // ---------- Servers: list
+  const up = hosts.filter((h) => H[h].reachable).sort((a, b) => H[b].mem_avail - H[a].mem_avail);
+  const down = hosts.filter((h) => !H[h].reachable);
+  $('b-servers').textContent = up.length;
+  if (!sel || !H[sel]) sel = up[0] || hosts[0];
+  const item = (h) => {
+    const x = H[h], runs = parts.filter(({J}) => J.host === h && J.state === 'running');
+    const sub = !x.reachable ? 'no access' : runs.length ? `${runs.length} job${runs.length > 1 ? 's' : ''} running` : 'idle for you';
+    const cap = x.reachable ? `${Math.round(freeCores(x))} of ${x.nproc} cores free<br>${GB(x.mem_avail)} of ${GB(x.mem_total)} GB free` : '—';
+    return `<button type="button" role="option" class="srvitem${x.reachable ? '' : ' off'}" data-host="${esc(h)}" aria-selected="${h === sel}"><b>${esc(h)}</b><span class="cap">${cap}</span><span class="sub">${esc(sub)}</span></button>`;
+  };
+  $('srvlist').innerHTML = `<h1>Online servers<span>${up.length}</span></h1>${up.map(item).join('')}` +
+    (down.length ? `<div class="sec"><h1>No access<span>${down.length}</span></h1>${down.map(item).join('')}</div>` : '');
+
+  // ---------- Servers: detail of the selected one
+  const x = H[sel], myParts = parts.filter(({J}) => J.host === sel);
+  $('dt-host').textContent = sel || '';
+  $('dt-n').textContent = myParts.length ? ` ${myParts.length}` : '';
+  document.querySelectorAll('.dtabs [data-dt]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.dt === dtab)));
+  const dv = $('dview');
+  if (!x || !x.reachable) dv.innerHTML = `<div class="cell"><h2>${esc(sel)}</h2><p class="empty">Can't reach this server: ${esc(x && x.error)}</p></div>`;
+  else if (dtab === 'jobs') {
+    dv.innerHTML = `<div class="cell">${myParts.length ? myParts.map(({K, J}) => partHTML(K, J, '')).map((h, i) => `<h2 style="margin-top:${i ? 18 : 0}px">${esc(myParts[i].K.name)}</h2>` + h).join('') : '<p class="empty">None of your jobs on this server.</p>'}</div>`;
+    dv.querySelectorAll('.jname').forEach((n) => n.remove());
+    dv.querySelectorAll('.jrow').forEach((r) => { r.style.gridTemplateColumns = '84px minmax(0,1.4fr) minmax(0,1.2fr)'; });
+  } else {
+    const fc = freeCores(x), cpuUsed = 100 * Math.min(x.load, x.nproc) / x.nproc, memUsed = 100 * (x.mem_total - x.mem_avail) / x.mem_total;
+    const runs = myParts.filter(({J}) => J.state === 'running');
+    dv.innerHTML = `<div class="dgrid">
+      <div class="cell"><h2>Info</h2><dl class="info">
+        <dt>Host</dt><dd>${esc(x.fqdn || sel)}</dd><dt>OS</dt><dd>${esc(x.os || '—')}</dd>
+        <dt>CPU</dt><dd>${x.nproc} cores</dd><dt>Memory</dt><dd>${GB(x.mem_total)} GB</dd>
+        <dt>Load</dt><dd>${x.load.toFixed(1)} (${Math.round(cpuUsed)}% of cores)</dd>
+        <dt>Up for</dt><dd>${x.uptime ? esc(dur(x.uptime)) : '—'}</dd>
+        <dt>Your jobs</dt><dd>${runs.length ? runs.length + ' running' : 'none running'}${myParts.length > runs.length ? ` · ${myParts.length - runs.length} queued or finished` : ''}</dd></dl></div>
+      <div class="stack">
+        <div class="cell"><div class="ch-head"><h2>CPU usage</h2><span class="mut small">load as % of ${x.nproc} cores</span></div><div class="chartbox" id="ch-cpu"><svg role="img" aria-label="CPU load over time"></svg><div class="ax"><b>${Math.round(cpuUsed)}%</b><span id="cpu-min"></span></div><div class="tip" hidden></div></div></div>
+        <div class="cell"><div class="ch-head"><h2>RAM usage</h2><span class="mut small">${GB(x.mem_total - x.mem_avail)} GB / ${GB(x.mem_total)} GB</span></div><div class="chartbox" id="ch-ram"><svg role="img" aria-label="Memory used over time"></svg><div class="ax"><b>${Math.round(memUsed)}%</b><span id="ram-min"></span></div><div class="tip" hidden></div></div></div>
+      </div></div>
+      <div class="rings">
+        <div class="cell ringcell"><h2>Cores free</h2>${ringSVG(100 * fc / x.nproc, Math.round(fc), `of ${x.nproc} cores`, `${Math.round(fc)} of ${x.nproc} cores free`)}</div>
+        <div class="cell ringcell"><h2>Memory free</h2>${ringSVG(100 * x.mem_avail / x.mem_total, GB(x.mem_avail) + ' GB', `of ${GB(x.mem_total)} GB`, `${GB(x.mem_avail)} of ${GB(x.mem_total)} GB free`)}</div>
+      </div>
+      <div class="cell" style="border-bottom:0"><div class="ch-head"><h2>Your jobs on ${esc(sel)}</h2><span class="mut small">${runs.length} running</span></div>
+        ${runs.length ? `<div class="tiles">${runs.map(({K, J}) => {
+          const l = J.leaf || {}, cpu = l.cpu_cores || 0, rss = l.rss || 0;
+          return `<div class="tile"><div class="tn"><span title="${esc(K.name)}">${esc(K.name)}</span><span class="mut">${J.ranks ? J.ranks + ' ranks' : ''}</span></div>
+            <div class="bars"><div>CPU: ${cpu.toFixed(0)} cores (${Math.round(100 * cpu / x.nproc)}%)<div class="track"><div class="fill" style="width:${Math.min(100, 100 * cpu / x.nproc)}%"></div></div></div>
+            <div>RAM: ${GB(rss)} GB (${Math.round(100 * rss / x.mem_total)}%)<div class="track"><div class="fill" style="width:${Math.min(100, 100 * rss / x.mem_total)}%"></div></div></div></div></div>`; }).join('')}</div>` : '<p class="empty">None of your jobs running here.</p>'}</div>`;
+    const ser = (S.series[sel] || []);
+    const cpuPts = ser.map((p) => [p[0], 100 * Math.min(p[1], x.nproc) / x.nproc]), ramPts = ser.map((p) => [p[0], 100 * p[2] / x.mem_total]);
+    if (cpuPts.length) $('cpu-min').textContent = Math.round(Math.min(...cpuPts.map((p) => p[1]))) + '% min';
+    if (ramPts.length) $('ram-min').textContent = Math.round(Math.min(...ramPts.map((p) => p[1]))) + '% min';
+    lineChart($('ch-cpu'), cpuPts, (p) => `${Math.round(p[1])}% (load ${(p[1] * x.nproc / 100).toFixed(0)})`);
+    lineChart($('ch-ram'), ramPts, (p) => `${Math.round(p[1])}% (${GB(p[1] * x.mem_total / 100)} GB)`);
+  }
+
+  // ---------- Jobs page
+  const busyHosts = [...new Set(parts.filter(({J}) => J.state === 'running').map(({J}) => J.host))];
+  const next = parts.filter(({J}) => J.finish && J.state === 'running').sort((a, b) => a.J.finish - b.J.finish)[0];
+  const kp = [
+    ['Jobs running', runningK.length, runningK.length ? `on ${busyHosts.join(', ')}` : 'none'],
+    ['Jobs queued', queuedK.length, queuedK.length ? (queuedK.every((K) => K.auto_start) ? 'all start automatically' : 'some need a manual start') : 'none'],
+    ['Servers in use', `${busyHosts.length} of ${hosts.length}`, 'by your jobs'],
+    ['Next to finish', next ? short(next.J.finish) : '—', next ? `${next.J.host} · ${next.K.name}` : 'no estimate'],
+  ];
+  $('kpis').innerHTML = kp.map(([l, v, s]) => `<div class="card"><div class="kl">${esc(l)}</div><div class="kv">${esc(v)}</div><div class="kl">${esc(s)}</div></div>`).join('');
+  $('joblist').innerHTML = KS.map((K) => {
+    const coreTxt = K.state === 'running' && K.ranks_running ? ` · ${K.ranks_running} ranks${K.cores_running != null ? `, ${Math.round(K.cores_running)} cores in use` : ''} across ${K.parts.filter((J) => J.state === 'running').length} servers`
+      : K.state === 'queued' && K.ranks_planned ? ` · will use ${K.ranks_planned} cores across ${K.parts.length} servers` : '';
+    const sum = K.total ? `<div class="csum"><span>${K.done} of ${K.total} ${K.sim ? 'buckets' : 'steps'} · ${K.pct.toFixed(1)}%${coreTxt}</span>
+      <span class="eta">${K.state === 'done' ? 'Finished' : K.finish ? `Estimated finish: <b>${esc(short(K.finish))}</b>` : K.finish_partial ? '' : '<span class="mut">Estimated finish: no timing data yet</span>'}</span>
+      <div class="track"><div class="fill" style="width:${K.pct}%;background:${COLOR[K.state] || 'var(--run)'}"></div></div></div>` : '';
+    return `<section class="card camp"><div class="chead"><h2>${esc(K.name)} <span class="chip ${esc(K.state)}" style="margin-left:6px">${esc(STATE[K.state] || K.state)}</span></h2>
+      <span class="mut small">${esc(KIND[K.kind] || K.kind)} · ${esc(K.hosts.join(', '))} · ${esc(K.folder)}</span></div>${sum}${K.parts.map((J) => partHTML(K, J, J.host)).join('')}</section>`;
+  }).join('') || '<section class="card camp"><span class="mut">No jobs found on the servers.</span></section>';
+
+  // ---------- Schedule page
+  const t0 = S.last_poll;
+  segs = [];
+  for (const h of hosts) {
+    const mine = parts.filter(({J}) => J.host === h && J.finish).sort((a, b) => a.J.finish - b.J.finish);
+    let s = t0;
+    for (const {K, J} of mine) { segs.push({h, K, J, s, e: J.finish}); s = J.finish; }
+  }
+  const shosts = hosts.filter((h) => segs.some((q) => q.h === h)), sc = $('sched');
+  if (!shosts.length) sc.innerHTML = '<p class="mut small">No running or queued job has a finish estimate yet.</p>';
+  else if (sc.clientWidth) {
+    const tmax = Math.max(t0 + 3600, ...segs.map((q) => q.e)), X = (t) => 100 * (t - t0) / (tmax - t0);
+    const nt = Math.max(2, Math.floor((sc.clientWidth - 70) / 120));
+    const ticks = Array.from({length: nt + 1}, (_, i) => t0 + i * (tmax - t0) / nt);
+    sc.innerHTML = shosts.map((h) => `<div class="srow"><span class="small mut">${esc(h)}</span><div class="sbar">${
+      segs.map((q, i) => q.h === h ? `<div class="sseg" data-i="${i}" style="left:${X(q.s)}%;width:calc(${X(q.e) - X(q.s)}% - 2px);background:${q.J.state === 'running' ? 'var(--run)' : 'var(--queue)'}"></div>` : '').join('')}</div></div>`).join('')
+      + `<div class="axis">${ticks.map((t, i) => `<span style="left:${100 * i / nt}%;${i === 0 ? 'transform:none' : i === nt ? 'transform:translateX(-100%)' : ''}">${esc(short(t))}</span>`).join('')}</div><div class="tip" id="tip" hidden></div>`;
+  }
+
+  // ---------- Notifications page
+  const lc = {bad: 'var(--bad)', warn: 'var(--warn)', good: 'var(--ok)', info: 'var(--run)'};
+  $('events').innerHTML = S.events.length ? S.events.map((e) => `<span class="t">${esc(when(e.t))}</span><span><i class="dot" style="background:${lc[e.level] || 'var(--mut)'}"></i><b>${esc(e.title)}</b> ${esc(e.msg)}</span>`).join('') : '<span class="mut">No events yet.</span>';
+}
+
+$('srvlist').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-host]'); if (!b) return;
+  sel = b.dataset.host; try { localStorage.setItem('sd-server', sel); } catch (e) {}
+  render();
+});
+document.querySelector('.dtabs').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-dt]'); if (!b) return;
+  dtab = b.dataset.dt; render();
+});
+$('sched').addEventListener('mousemove', (ev) => {
+  const el = ev.target.closest('.sseg'), tip = $('tip');
+  if (!tip) return;
+  if (!el) { tip.hidden = true; return; }
+  const q = segs[+el.dataset.i], r = $('sched').getBoundingClientRect();
+  tip.innerHTML = `<b>${esc(q.K.name)}</b><br>${esc(q.h)} · ${STATE[q.J.state]}<br>${q.J.total ? `${q.J.done} of ${q.J.total} done<br>` : ''}${q.J.state === 'queued' ? 'Starts about ' + esc(when(q.s)) + '<br>' : ''}Estimated finish: ${esc(when(q.e))}${q.J.basis ? `<br><span class="mut">Based on ${esc(q.J.basis)}</span>` : ''}`;
+  tip.hidden = false; tip.style.left = Math.max(0, Math.min(ev.clientX - r.left + 12, r.width - tip.offsetWidth)) + 'px'; tip.style.top = (ev.clientY - r.top + 14) + 'px';
+});
+$('sched').addEventListener('mouseleave', () => { if ($('tip')) $('tip').hidden = true; });
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button[data-copy]');
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy failed'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+});
+document.addEventListener('toggle', (ev) => {
+  const d = ev.target; if (!d.dataset || !d.dataset.id) return;
+  const id = d.dataset.id;
+  openRanges.delete(id); openRanges.delete('!' + id); openRanges.add(d.open ? id : '!' + id);
+}, true);
+
+// On GitHub Pages the data comes from the helper on this computer; on the helper's own page, from itself.
+const API = location.protocol === 'https:' || location.protocol === 'file:'
+  ? 'http://127.0.0.1:' + (new URLSearchParams(location.search).get('port') || '8765') : '';
+function setup(on, why) {
+  const was = !$('setup').hidden;
+  $('setup').hidden = !on;
+  if (on) document.querySelectorAll('main > section[data-view]').forEach((x) => { x.hidden = true; });
+  else if (was) show();
+  if (why) $('setup-why').textContent = why;
+}
+async function get(fresh) {
+  const r = await fetch(API + '/api/status' + (fresh ? '?fresh=1' : ''), {cache: 'no-store'});
+  if (!r.ok) throw new Error('helper answered ' + r.status);
+  S = await r.json(); setup(false); whoami(); render();
+}
+function whoami() {
+  const u = [...new Set(Object.values(S.users || {}))];
+  const txt = u.length ? 'Signed in as ' + u.join(', ') : S.local_user ? 'Signed in as ' + S.local_user : '';
+  $('who').textContent = txt; $('who').hidden = !txt;
+}
+// Pull based: show the last known status at once, then pull a fresh check from the servers.
+async function load() {
+  busy = true; $('refresh').disabled = true; render();
+  let ok = false;
+  try { await get(false); ok = true; } catch (e) {}
+  if (!ok) {
+    setup(true, API ? 'No helper answered at ' + API + ' on this computer.' : 'The helper stopped answering.');
+    $('when').textContent = 'Helper not running';
+    busy = false; $('refresh').disabled = false; return;
+  }
+  try { await get(true); }
+  catch (e) { $('when').textContent = 'Helper stopped answering. Is dashboard.py still running?'; }
+  finally { busy = false; $('refresh').disabled = false; render(); }
+}
+$('refresh').addEventListener('click', load);
+$('retry').addEventListener('click', load);
+addEventListener('hashchange', show);
+addEventListener('resize', () => render());
+show();
+load();
+}
+</script>
+</body>
+</html>
