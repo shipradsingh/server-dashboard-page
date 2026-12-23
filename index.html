@@ -31,6 +31,7 @@ nav.side{background:var(--side);color:var(--side-ink);display:flex;flex-directio
 .tab .badge{margin-left:auto;font-size:11.5px;font-weight:700;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 6px;background:#26302c;color:var(--side-ink)}
 .tab .badge.bad{background:var(--bad);color:#fff}
 .tab .badge:empty{display:none}
+.newtag{display:inline-block;background:var(--lime);color:var(--lime-ink);font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:4px}
 .tab[aria-current=page] .badge{background:var(--lime-ink);color:var(--lime)}
 .side hr{border:0;border-top:1px solid #222b27;margin:12px 26px}
 .brand{display:flex;align-items:center;gap:10px}.brand .logo{border-radius:7px;box-shadow:0 0 0 1px #222b27}
@@ -200,7 +201,7 @@ details{margin-top:6px}summary{cursor:pointer;font-size:12.5px;color:var(--mut)}
   <section data-view="activity" class="page" hidden>
     <div class="ph"><h1>Notifications</h1><div class="mut small">Alerts now, and the same events the desktop notifications send</div></div>
     <div id="alerts"></div>
-    <div class="card"><h2>Events</h2><div class="ev" id="events" style="margin-top:12px"></div></div>
+    <div class="card"><h2 id="ev-h">Notifications received</h2><div class="ev" id="events" style="margin-top:12px"></div></div>
   </section>
 </main>
 </div>
@@ -217,7 +218,7 @@ const STATE = {running: 'Running', queued: 'Queued', done: 'Done', failed: 'Fail
 const KIND = {queue: 'simulation queue', status: 'campaign script', process: 'process'};
 const COLOR = {queued: 'var(--queue)', done: 'var(--ok)', failed: 'var(--bad)', stopped: 'var(--bad)'};
 const PAGES = ['servers', 'jobs', 'schedule', 'activity'];
-let S = null, busy = false, segs = [], dtab = 'overview';
+let S = null, newSince = null, busy = false, segs = [], dtab = 'overview';
 let sel = (() => { try { return localStorage.getItem('sd-server'); } catch (e) { return null; } })();
 const openRanges = new Set();
 const freeCores = (x) => Math.max(0, x.nproc - x.load);
@@ -313,7 +314,19 @@ function render() {
   const nBad = al.length;
   if (!al.length) al.push(['good', parts.some(({J}) => J.state === 'running') ? 'Everything running normally. No failed buckets and no idle servers with queued work.' : 'Nothing is running on the servers right now.']);
   $('alerts').innerHTML = al.map(([c, m]) => `<div class="alert ${c}">${m}</div>`).join('');
-  $('b-activity').textContent = nBad; $('b-activity').hidden = !nBad;
+  // Badge = alerts and events not seen yet; opening Notifications marks them seen (kept in this browser).
+  const alertKeys = al.slice(0, nBad).map(([, m]) => m.replace(/<[^>]+>/g, ''));
+  const lastEv = S.events.reduce((t, e) => Math.max(t, e.t || 0), 0);
+  let seen = JSON.parse(localStorage.getItem('sd-seen') || 'null');
+  if (!seen) seen = {alerts: [], t: lastEv};          // first visit: past events are not news
+  const onPage = location.hash === '#activity' && !document.hidden;
+  if (!onPage) newSince = null;
+  else if (newSince == null) newSince = seen.t;     // items newer than this get a "New" tag during this visit
+  if (onPage) seen = {alerts: alertKeys, t: Math.max(seen.t, lastEv)};
+  else seen.alerts = seen.alerts.filter((k) => alertKeys.includes(k));   // a cleared problem counts again if it returns
+  localStorage.setItem('sd-seen', JSON.stringify(seen));
+  const unread = alertKeys.filter((k) => !seen.alerts.includes(k)).length + S.events.filter((e) => e.t > seen.t).length;
+  $('b-activity').textContent = unread; $('b-activity').hidden = !unread;
   const runningK = KS.filter((K) => K.state === 'running'), queuedK = KS.filter((K) => K.state === 'queued');
   $('b-jobs').textContent = runningK.length + queuedK.length; $('b-jobs').hidden = !(runningK.length + queuedK.length);
 
@@ -415,7 +428,9 @@ function render() {
 
   // ---------- Notifications page
   const lc = {bad: 'var(--bad)', warn: 'var(--warn)', good: 'var(--ok)', info: 'var(--run)'};
-  $('events').innerHTML = S.events.length ? S.events.map((e) => `<span class="t">${esc(when(e.t))}</span><span><i class="dot" style="background:${lc[e.level] || 'var(--mut)'}"></i><b>${esc(e.title)}</b> ${esc(e.msg)}</span>`).join('') : '<span class="mut">No events yet.</span>';
+  const nNew = newSince == null ? 0 : S.events.filter((e) => e.t > newSince).length;
+  $('ev-h').innerHTML = `Notifications received <span class="mut" style="font-weight:500">· ${S.events_24h ?? S.events.length} in the last 24 h${nNew ? ` · <b class="newtag">${nNew} new</b>` : ''}</span>`;
+  $('events').innerHTML = S.events.length ? S.events.map((e) => `<span class="t">${esc(when(e.t))}</span><span><i class="dot" style="background:${lc[e.level] || 'var(--mut)'}"></i><b>${esc(e.title)}</b> ${esc(e.msg)}${newSince != null && e.t > newSince ? ' <b class="newtag">New</b>' : ''}</span>`).join('') : '<span class="mut">No notifications yet.</span>';
 }
 
 $('srvlist').addEventListener('click', (ev) => {
@@ -485,6 +500,7 @@ async function load() {
 $('refresh').addEventListener('click', load);
 $('retry').addEventListener('click', load);
 addEventListener('hashchange', show);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S) render(); });
 addEventListener('resize', () => render());
 show();
 load();
