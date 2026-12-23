@@ -491,10 +491,7 @@ function render() {
   // RAM and CPU cores on each server the job ran on
   const usage = (u) => {
     const ph = u && u.per_host ? Object.entries(u.per_host).sort() : [];
-    if (!ph.length) return '';
-    const src = u.source ? `from ${esc(u.source)}` : `measured every couple of minutes`;
-    return ph.map(([h, x]) => `<b>${esc(h)}</b>: RAM max <b>${gb(x.ram_max)}</b> · avg ${gb(x.ram_avg)} · <b>${x.cores}</b> CPU cores`).join('<br>')
-      + `<br><span class="mut">${src}</span>`;
+    return ph.map(([h, x]) => `<b>${esc(h)}</b>: RAM max <b>${gb(x.ram_max)}</b> · <b>${x.cores}</b> CPU cores`).join('<br>');
   };
   $('finlist').innerHTML = fins.map((f) => {
     const prog = f.total ? `<div><span class="small">${f.done} of ${f.total} ${f.sim ? 'buckets' : 'steps'}</span><div class="track"><div class="fill" style="width:${100 * f.done / f.total}%;background:${{done: 'var(--ok)', error: 'var(--bad)', problem: 'var(--bad)'}[f.outcome] || 'var(--mut)'}"></div></div></div>` : '<div></div>';
