@@ -149,10 +149,10 @@ details{margin-top:6px}summary{cursor:pointer;font-size:12.5px;color:var(--mut)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 /* collapsible side panels: the arrow shows only near the panel's edge */
 .listwrap{position:relative;display:flex;flex-direction:column}.listwrap .list{flex:1}
-.edge{position:absolute;top:0;bottom:0;right:-9px;width:18px;z-index:3;display:flex;justify-content:center}
+.edge{position:absolute;top:0;bottom:0;right:-9px;width:18px;z-index:3}
 .edge::before{content:"";position:absolute;top:0;bottom:0;left:8px;width:2px;background:var(--lime);opacity:0;transition:opacity .15s}
 .edge:hover::before{opacity:.9}
-.fold{position:sticky;top:30px;margin-top:30px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;padding:0;cursor:pointer;
+.fold{position:absolute;left:-4px;top:30px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;padding:0;cursor:pointer;
   background:var(--panel);border:1px solid var(--line);color:var(--ink);box-shadow:0 2px 8px rgb(0 0 0/.18);opacity:0;transition:opacity .15s}
 .side .fold{background:var(--side);border-color:#2c3833;color:var(--side-ink)}
 .edge:hover .fold,.fold:focus-visible{opacity:1}
@@ -573,6 +573,13 @@ document.addEventListener('click', (ev) => {
   setTimeout(() => render(), 170);   // charts redraw at the new width
 });
 folds();
+// The arrow follows the pointer along the boundary
+document.querySelectorAll('.edge').forEach((e) => e.addEventListener('mousemove', (ev) => {
+  const b = e.querySelector('.fold'), r = e.getBoundingClientRect();
+  if (ev.target === b) return;                       // keep it still while the pointer is on it
+  const y = Math.max(4, Math.min(ev.clientY - r.top - 13, Math.min(r.height, innerHeight - r.top) - 30));
+  b.style.top = y + 'px';
+}));
 $('retry').addEventListener('click', load);
 addEventListener('hashchange', show);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S) render(); });
