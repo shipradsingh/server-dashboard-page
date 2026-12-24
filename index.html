@@ -341,7 +341,7 @@ function partHTML(K, J, label) {
        <div class="track"><div class="fill" style="width:${100 * r.done / r.total}%;background:${COLOR[J.state] || 'var(--run)'}"></div></div></div>`).join('')}</div></details>`;
   }
   if (J.problem) now += `<div class="now" style="color:var(--bad)"><b>${J.state === 'failed' ? 'Failed' : J.state === 'stopped' ? 'Stopped' : 'Error'}:</b> ${esc(J.problem)}</div>`;
-  if (J.wait) now += `<div class="now" style="color:#8a5a00"><b>Waiting to retry:</b> ${esc(J.wait)}</div>`;
+  if (J.wait) now += `<div class="now" style="color:#8a5a00"><b>${/retry/.test(J.wait) ? 'Waiting to retry' : 'Note'}:</b> ${esc(J.wait)}</div>`;
   const coreLine = cores ? `<div class="now"><b class="cores">${esc(cores)}</b></div>` : '';
   return `<div class="job"><div class="jrow"><span class="jname">${esc(label)}</span><span class="chip ${esc(J.state)}">${esc(STATE[J.state] || J.state)}</span>${prog}<span class="eta">${eta(J)}</span></div>${coreLine}${now}${start}${ranges}</div>`;
 }
@@ -468,7 +468,7 @@ function render() {
           <span class="mut small sr-host">${esc(Sb.hosts.join(', '))}${Sb.target ? ' · checks ' + esc(Sb.target.split('/').pop()) : ''}</span></div>
         ${Sb.total ? `<div class="track"><div class="fill" style="width:${p}%;background:${J.problem ? 'var(--bad)' : COLOR[Sb.state] || 'var(--run)'}"></div></div>` : ''}
         <div class="now">${J.current_text ? 'Now: ' + esc(J.current_text) : ''}${J.current_since ? ' · ' + esc(dur(S.last_poll - J.current_since)) + ' in' : ''}${cores}</div>
-        ${J.problem ? `<div class="now" style="color:var(--bad)"><b>${Sb.state === 'failed' ? 'Failed' : 'Error'}:</b> ${esc(J.problem)}</div>` : ''}${J.wait ? `<div class="now" style="color:#8a5a00"><b>Waiting to retry:</b> ${esc(J.wait)}</div>` : ''}</div>`;
+        ${J.problem ? `<div class="now" style="color:var(--bad)"><b>${Sb.state === 'failed' ? 'Failed' : 'Error'}:</b> ${esc(J.problem)}</div>` : ''}${J.wait ? `<div class="now" style="color:#8a5a00"><b>${/retry/.test(J.wait) ? 'Waiting to retry' : 'Note'}:</b> ${esc(J.wait)}</div>` : ''}</div>`;
     }).join('');
     if (K.finished_at) {   // a finished main job, shown again while its side runs go on
       const fin = `<div class="csum"><span>${K.total ? `${K.done} of ${K.total} ${K.sim ? 'buckets' : 'steps'} · ${(100 * K.done / K.total).toFixed(1)}%` : ''}</span>
