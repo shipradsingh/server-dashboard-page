@@ -59,6 +59,9 @@ code{font-size:12px;background:var(--soft);border:1px solid var(--line);padding:
 .fin .nm{font-weight:700}.fin .sub{grid-column:1/-1;font-size:12.5px;color:var(--mut)}
 .fin .sub.bad{color:var(--bad)}
 .fin .fin-sub{margin-left:18px;padding-left:12px;border-left:3px solid var(--line);color:var(--ink)}.fin .track{margin-top:4px}
+.retry-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.retry-row .retry{background:var(--bad);color:#fff;border:0;border-radius:8px;padding:5px 12px;font-weight:600;cursor:pointer}
+.retry-row .retry:disabled{opacity:.6;cursor:default}.retry-row .rmsg{font-weight:600}
 .chip.error,.chip.problem{background:#fbe3e3;color:var(--bad)}
 .subs{margin-top:10px;border-top:1px dashed var(--line);padding-top:4px}
 .sub-run{margin:10px 0 0 18px;padding:10px 0 2px 14px;border-left:3px solid var(--line)}
@@ -330,7 +333,10 @@ function partHTML(K, J, label) {
   if (J.state === 'running' && J.current_text) now = `<div class="now">${J.sim || J.total ? 'Now' : 'Latest'}: ${esc(J.current_text)}${J.current_since ? ' · ' + esc(dur(S.last_poll - J.current_since)) + ' in' : ''}</div>`;
   if (J.state === 'queued') now = `<div class="now">${J.after ? 'Queued after ' + esc(J.after) : 'Queued'}${J.auto_start ? ' · starts automatically' : ''}</div>`;
   let start = '';
-  if (K.kind === 'queue' && ((J.state === 'queued' && !J.auto_start) || J.state === 'stopped') && J.start_cmd)
+  if (K.kind === 'queue' && (J.state === 'failed' || J.state === 'stopped'))
+    // queue workers skip buckets that already have results, so a restart resumes where this one stopped
+    start = `<div class="retry-row"><button type="button" class="retry" data-retry="${esc(JSON.stringify({host: J.host, folder: K.folder, phase: J.id, name: K.name, done: J.done, total: J.total}))}">Retry from bucket ${(J.done || 0) + 1}</button><span class="mut">resumes where it stopped · the ${J.done || 0} finished buckets are kept</span><span class="rmsg"></span></div>`;
+  else if (K.kind === 'queue' && J.state === 'queued' && !J.auto_start && J.start_cmd)
     start = `<div class="start"><span class="mut">Won't start on its own. Start with</span><code>${esc(J.start_cmd)}</code><button type="button" data-copy="${esc(J.start_cmd)}">Copy</button></div>`;
   let ranges = '';
   if (J.sim && J.ranges.length) {
@@ -340,6 +346,7 @@ function partHTML(K, J, label) {
       `<div class="rg${r.running ? ' cur' : ''}"><span class="d">d = ${r.d}</span><span class="r">${r.buckets.includes('–') ? 'buckets' : 'bucket'} ${esc(r.buckets)} · ${/[–,]/.test(r.rounds) ? 'rounds' : 'round'} ${esc(r.rounds)}${r.sec_each ? ' · ' + (r.sec_each / 60).toFixed(1) + ' min each' : ''}</span><span class="c">${r.done}/${r.total}</span>
        <div class="track"><div class="fill" style="width:${100 * r.done / r.total}%;background:${COLOR[J.state] || 'var(--run)'}"></div></div></div>`).join('')}</div></details>`;
   }
+  if (!J.problem && J.state === 'failed') now += `<div class="now" style="color:var(--bad)"><b>Failed:</b> no reason recorded; see ${esc(K.folder)}/${esc(J.id)}.out</div>`;
   if (J.problem) now += `<div class="now" style="color:var(--bad)"><b>${J.state === 'failed' ? 'Failed' : J.state === 'stopped' ? 'Stopped' : 'Error'}:</b> ${esc(J.problem)}</div>`;
   if (J.wait) now += `<div class="now" style="color:#8a5a00"><b>${/retry/.test(J.wait) ? 'Waiting to retry' : 'Note'}:</b> ${esc(J.wait)}</div>`;
   const coreLine = cores ? `<div class="now"><b class="cores">${esc(cores)}</b></div>` : '';
@@ -550,6 +557,20 @@ $('sched').addEventListener('mousemove', (ev) => {
 });
 $('sched').addEventListener('mouseleave', () => { if ($('tip')) $('tip').hidden = true; });
 document.addEventListener('click', async (ev) => {
+  const rb = ev.target.closest('button[data-retry]');
+  if (rb) {
+    const q = JSON.parse(rb.dataset.retry), msg = rb.parentElement.querySelector('.rmsg');
+    if (!confirm(`Restart ${q.name} on ${q.host}?\n\nIt resumes at bucket ${(q.done || 0) + 1} of ${q.total}; the ${q.done || 0} finished buckets are kept.`)) return;
+    rb.disabled = true; rb.textContent = 'Retrying…';
+    try {
+      const r = await fetch(API + '/api/retry', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({host: q.host, folder: q.folder, phase: q.phase})});
+      const j = await r.json();
+      msg.textContent = j.message; msg.style.color = j.ok ? 'var(--ok)' : 'var(--bad)';
+      if (j.ok) setTimeout(load, 4000); else { rb.disabled = false; rb.textContent = 'Retry'; }
+    } catch (e) { msg.textContent = 'The helper did not answer.'; msg.style.color = 'var(--bad)'; rb.disabled = false; rb.textContent = 'Retry'; }
+    return;
+  }
   const b = ev.target.closest('button[data-copy]');
   if (!b) return;
   try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy failed'; }
